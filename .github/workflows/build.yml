@@ -13,7 +13,7 @@ jobs:
       - name: 1. 拉取代码
         uses: actions/checkout@v4
 
-      - name: 2. 扩充磁盘空间 (防止 14GB 限制爆盘)
+      - name: 2. 扩充磁盘空间
         uses: easimon/maximize-build-space@master
         with:
           root-reserve-mb: 10240
@@ -27,11 +27,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y live-build xorriso
 
-      - name: 4. 生成 lb 配置文件 (暴力修补版)
+      - name: 3.5 【绝杀】修改 live-build 源码干掉 memtest
+        run: |
+          # 找到 live-build 处理 binary 阶段的脚本
+          # 把所有包含 cp 和 memtest 的行，全部用 # 注释掉！
+          # 让它彻底闭嘴！
+          sudo sed -i 's/^.*cp.*memtest.*$/# &/g' /usr/lib/live/build/lb_binary_*
+          sudo sed -i 's/^.*cp.*\.bin.*$/# &/g' /usr/lib/live/build/lb_binary_*
+
+      - name: 4. 生成 lb 配置文件
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 1. 生成基础配置
           lb config --mode ubuntu \
             --distribution resolute \
             --bootloader grub-efi \
@@ -39,24 +46,15 @@ jobs:
             --apt-indices false \
             --memtest none
             
-          # 2. 修复 iso-hybrid 被当成命令执行的 Bug
           echo 'LB_BINARY_IMAGES="iso-hybrid"' > config/binary
-          
-          # 3. 终极绝杀：强制覆盖底层配置，彻底关掉 memtest
-          sed -i 's/^LB_MEMTEST=.*/LB_MEMTEST="none"/' config/common || true
-          sed -i 's/^LB_MEMTEST=.*/LB_MEMTEST="none"/' config/binary || true
 
       - name: 5. 执行构建 (带失败拦截机制)
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 开启管道失败检测，防止 lb build 失败但返回 0 导致假绿勾
           set -o pipefail
-          
-          # 开始构建并保存日志
           sudo -E lb build 2>&1 | tee build.log
           
-          # 强制检查 ISO 是否真的生成，没生成直接报错红叉
           if [ ! -f live-image-amd64.hybrid.iso ]; then
             echo "❌ 构建失败：未找到 ISO 文件！"
             exit 1
