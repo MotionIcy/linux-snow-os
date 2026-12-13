@@ -2,3 +2,6 @@ kubuntu-desktop
 linux-image-generic
 casper
 -memtest86+
+-gfxboot-theme-ubuntu
+-linux-modules-nvidia-580-generic
+-syslinux
