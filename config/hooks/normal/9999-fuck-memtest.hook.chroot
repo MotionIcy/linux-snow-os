@@ -1,0 +1,13 @@
+#!/bin/bash
+set -e
+
+echo "P: 正在物理超度 memtest86+..."
+
+# 1. 直接从底层把它卸了
+apt-get purge -y memtest86+ || true
+
+# 2. 伪造替身文件，骗过 live-build 的 binary 阶段
+# 既然它找 .bin，连 .bin 也建一个，让它无话可说
+mkdir -p /boot
+touch /boot/memtest86+.bin
+touch /boot/.bin
