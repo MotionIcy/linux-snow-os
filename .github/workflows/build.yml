@@ -1,7 +1,7 @@
 name: Build Linux Snow ISO
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: 
   push:
     branches: [ main ]
 
@@ -13,7 +13,7 @@ jobs:
       - name: 1. 拉取代码
         uses: actions/checkout@v4
 
-      - name: 2. 扩充磁盘空间 (最大支持约 40GB)
+      - name: 2. 扩充磁盘空间 (防止 14GB 限制爆盘)
         uses: easimon/maximize-build-space@master
         with:
           root-reserve-mb: 10240
@@ -27,28 +27,37 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y live-build xorriso
 
-      - name: 4. 生成 lb 配置文件
+      - name: 4. 生成 lb 配置文件 (应用去 memtest 补丁)
         env:
-          # 强制 APT 无交互，防止卡死
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 在美国的云端，不需要换 USTC 源，直接用官方源最快
-          # 注意：lb config 默认会在当前目录生成配置文件，我们的 config/ 目录已经有了部分内容，它会合并
+          # 1. 运行 config (去掉了 iso-hybrid 和所有容易引发 bug 的参数)
           lb config --mode ubuntu \
             --distribution resolute \
-            --binary-images iso-hybrid \
             --bootloader grub-efi \
             --archive-areas "main restricted universe multiverse" \
             --apt-indices false \
             --memtest none
+            
+          # 2. 核心补丁：强制覆写底层配置文件，防止它把 iso-hybrid 当命令执行
+          echo 'LB_BINARY_IMAGES="iso-hybrid"' > config/binary
 
-      - name: 5. 执行构建 (核心步骤)
+      - name: 5. 执行构建 (带失败拦截机制)
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 直接运行 lb build，不加任何花里胡哨的参数
-          # 所有的过程记录在 build.log 中
+          # 开启管道失败检测，防止假绿勾
+          set -o pipefail
+          
+          # 开始构建，并记录日志
           sudo -E lb build 2>&1 | tee build.log
+          
+          # 核心补丁：检查 ISO 是否真的生成了，如果没有，强制让 Action 报错变红
+          if [ ! -f live-image-amd64.hybrid.iso ]; then
+            echo "❌ 构建失败：构建过程结束，但没有找到 ISO 文件！"
+            exit 1
+          fi
+          echo "✅ 构建成功，ISO 已生成！"
 
       - name: 6. 提取成功产物 (ISO)
         if: success()
