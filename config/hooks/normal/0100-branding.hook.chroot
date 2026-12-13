@@ -1,0 +1,21 @@
+#!/bin/bash
+set -e
+
+echo "P: 正在注入 Linux Snow 品牌..."
+
+# 强制覆盖系统身份文件
+cat << EOT > /etc/os-release
+NAME="Linux Snow"
+VERSION="26.1 (Plasma)"
+ID=linux-snow
+ID_LIKE=ubuntu
+PRETTY_NAME="Linux Snow 26.1 (Plasma)"
+VERSION_ID="26.1"
+EOT
+
+# 配置默认壁纸（覆盖 KDE 的默认配置）
+mkdir -p /etc/skel/.config
+cat << EOT > /etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc
+[Containments][1][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/backgrounds/linux-snow/zorina.png
+EOT

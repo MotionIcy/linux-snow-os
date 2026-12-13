@@ -1,0 +1,17 @@
+#!/bin/bash
+set -e
+
+echo "P: 正在移除 Snap..."
+
+# 在 chroot 环境里，没有 systemd，直接 purge 并在 apt 中锁定
+apt-get purge -y snapd || true
+apt-mark hold snapd || true
+
+cat << EOT > /etc/apt/preferences.d/nosnap.pref
+Package: snapd
+Pin: release o=Ubuntu
+Pin-Priority: -1
+EOT
+
+# 清理残留
+rm -rf /snap /var/snap /var/lib/snapd

@@ -1,0 +1,65 @@
+name: Build Linux Snow ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 1. 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 2. 扩充磁盘空间 (最大支持约 40GB)
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 10240
+          temp-reserve-mb: 2048
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+
+      - name: 3. 安装 live-build 构建工具
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build xorriso
+
+      - name: 4. 生成 lb 配置文件
+        env:
+          # 强制 APT 无交互，防止卡死
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          # 在美国的云端，不需要换 USTC 源，直接用官方源最快
+          # 注意：lb config 默认会在当前目录生成配置文件，我们的 config/ 目录已经有了部分内容，它会合并
+          lb config --mode ubuntu \
+            --distribution resolute \
+            --binary-images iso-hybrid \
+            --bootloader grub-efi \
+            --archive-areas "main restricted universe multiverse" \
+            --apt-indices false
+
+      - name: 5. 执行构建 (核心步骤)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          # 直接运行 lb build，不加任何花里胡哨的参数
+          # 所有的过程记录在 build.log 中
+          sudo -E lb build 2>&1 | tee build.log
+
+      - name: 6. 提取成功产物 (ISO)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinuxSnow-ISO
+          path: live-image-amd64.hybrid.iso
+          retention-days: 7
+
+      - name: 7. 提取失败日志 (排错专用)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Build-Error-Log
+          path: build.log

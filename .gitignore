@@ -1,0 +1,7 @@
+/cache/
+/chroot/
+/binary/
+/binaries/
+/.build/
+*.iso
+*.log
