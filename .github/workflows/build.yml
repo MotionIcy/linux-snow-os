@@ -39,7 +39,7 @@ jobs:
             --binary-images iso-hybrid \
             --bootloader grub-efi \
             --archive-areas "main restricted universe multiverse" \
-            --apt-indices false
+            --apt-indices false \
             --memtest none
 
       - name: 5. 执行构建 (核心步骤)
