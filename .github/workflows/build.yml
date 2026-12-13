@@ -1,78 +1,13 @@
-name: Build Linux Snow ISO
-
-on:
-  workflow_dispatch: 
-  push:
-    branches: [ main ]
-
+name: Download Pop ISO
+on: [workflow_dispatch]
 jobs:
-  build:
+  download:
     runs-on: ubuntu-latest
-    
     steps:
-      - name: 1. 拉取代码
-        uses: actions/checkout@v4
-
-      - name: 2. 扩充磁盘空间
-        uses: easimon/maximize-build-space@master
-        with:
-          root-reserve-mb: 10240
-          temp-reserve-mb: 2048
-          remove-dotnet: 'true'
-          remove-android: 'true'
-          remove-haskell: 'true'
-
-      - name: 3. 安装 live-build 构建工具
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y live-build xorriso
-
-      - name: 3.5 【绝杀】修改 live-build 源码干掉 memtest
-        run: |
-          # 找到 live-build 处理 binary 阶段的脚本
-          # 把所有包含 cp 和 memtest 的行，全部用 # 注释掉！
-          # 让它彻底闭嘴！
-          sudo sed -i 's/^.*cp.*memtest.*$/# &/g' /usr/lib/live/build/lb_binary_*
-          sudo sed -i 's/^.*cp.*\.bin.*$/# &/g' /usr/lib/live/build/lb_binary_*
-
-      - name: 4. 生成 lb 配置文件
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          lb config --mode ubuntu \
-            --distribution resolute \
-            --bootloader grub-efi \
-            --archive-areas "main restricted universe multiverse" \
-            --apt-indices false \
-            --memtest none
-            
-          # 【修改这里】强制只生成纯 UEFI ISO，绕开废弃的 Legacy BIOS 依赖
-          echo 'LB_BINARY_IMAGES="iso"' > config/binary
-
-      - name: 5. 执行构建 (带失败拦截机制)
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          set -o pipefail
-          sudo -E lb build 2>&1 | tee build.log
-          
-          if [ ! -f live-image-amd64.hybrid.iso ]; then
-            echo "❌ 构建失败：未找到 ISO 文件！"
-            exit 1
-          fi
-          echo "✅ 构建成功，ISO 已生成！"
-
-      - name: 6. 提取成功产物 (ISO)
-        if: success()
+      - name: Download
+        run: wget https://iso.pop-os.org/26.04/amd64/generic/9/pop-os_26.04_amd64_generic_9.iso
+      - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: LinuxSnow-ISO
-          path: live-image-amd64.hybrid.iso
-          retention-days: 7
-
-      - name: 7. 提取失败日志 (排错专用)
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Build-Error-Log
-          path: build.log
+          name: pop-iso
+          path: pop-os_26.04_amd64_generic_9.iso
