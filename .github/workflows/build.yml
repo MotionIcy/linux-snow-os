@@ -27,11 +27,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y live-build xorriso
 
-      - name: 4. 生成 lb 配置文件 (应用去 memtest 补丁)
+      - name: 4. 生成 lb 配置文件 (暴力修补版)
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 1. 运行 config (去掉了 iso-hybrid 和所有容易引发 bug 的参数)
+          # 1. 生成基础配置
           lb config --mode ubuntu \
             --distribution resolute \
             --bootloader grub-efi \
@@ -39,22 +39,26 @@ jobs:
             --apt-indices false \
             --memtest none
             
-          # 2. 核心补丁：强制覆写底层配置文件，防止它把 iso-hybrid 当命令执行
+          # 2. 修复 iso-hybrid 被当成命令执行的 Bug
           echo 'LB_BINARY_IMAGES="iso-hybrid"' > config/binary
+          
+          # 3. 终极绝杀：强制覆盖底层配置，彻底关掉 memtest
+          sed -i 's/^LB_MEMTEST=.*/LB_MEMTEST="none"/' config/common || true
+          sed -i 's/^LB_MEMTEST=.*/LB_MEMTEST="none"/' config/binary || true
 
       - name: 5. 执行构建 (带失败拦截机制)
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 开启管道失败检测，防止假绿勾
+          # 开启管道失败检测，防止 lb build 失败但返回 0 导致假绿勾
           set -o pipefail
           
-          # 开始构建，并记录日志
+          # 开始构建并保存日志
           sudo -E lb build 2>&1 | tee build.log
           
-          # 核心补丁：检查 ISO 是否真的生成了，如果没有，强制让 Action 报错变红
+          # 强制检查 ISO 是否真的生成，没生成直接报错红叉
           if [ ! -f live-image-amd64.hybrid.iso ]; then
-            echo "❌ 构建失败：构建过程结束，但没有找到 ISO 文件！"
+            echo "❌ 构建失败：未找到 ISO 文件！"
             exit 1
           fi
           echo "✅ 构建成功，ISO 已生成！"
