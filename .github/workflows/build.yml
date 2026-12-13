@@ -46,7 +46,8 @@ jobs:
             --apt-indices false \
             --memtest none
             
-          echo 'LB_BINARY_IMAGES="iso-hybrid"' > config/binary
+          # 【修改这里】强制只生成纯 UEFI ISO，绕开废弃的 Legacy BIOS 依赖
+          echo 'LB_BINARY_IMAGES="iso"' > config/binary
 
       - name: 5. 执行构建 (带失败拦截机制)
         env:
